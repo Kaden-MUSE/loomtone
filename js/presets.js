@@ -77,12 +77,16 @@ const PRESETS = [
 for (const k of Object.keys(KITS).reverse()) PRESETS.unshift({ kind: 'inst', cat: '鼓組', n: k, make: () => ({ type: 'drum', pads: KITS[k](), kit: k }) });
 for (const k in LIB) PRESETS.push({ kind: 'inst', cat: LIB[k].cat, n: LIB[k].n, make: () => ({ type: 'multi', lib: k, p: { ...instDef('multi'), a: .002, s: 1, r: LIB[k].r, gain: 4 } }) });
 /* 實錄鼓組：'c' 會切斷同組的 'o'（開鈸） */
-const smpKit = str => str.trim().split(/\s+/).map((x, i) => { const [id, vol, tu, ch, de, n] = x.split(','); return { s: 'smp', smp: 'cc0:' + id, n: n || HIT['cc0:' + id].n.replace('實錄', ''), tu: +tu || 0, de: +de || 1, vol: vol ? +vol : -4, pan: [0, -.2, 0, .1, 0, -.4, .15, -.25, 0, .3, .15, .4, -.35, -.1, .3, .25][i], ...(ch && { ch }) }; });
+const smpKit = (str, pans) => str.trim().split(/\s+/).map((x, i) => { const [id, vol, tu, ch, de, n] = x.split(','); return { s: 'smp', smp: 'cc0:' + id, n: n || HIT['cc0:' + id].n.replace('實錄', ''), tu: +tu || 0, de: +de || 1, vol: vol ? +vol : -4, pan: (pans || [0, -.2, 0, .1, 0, -.4, .15, -.25, 0, .3, .15, .4, -.35, -.1, .3, .25])[i], ...(ch && { ch }) }; });
 /* 每格：編號,音量,移調,開閉鈸組,衰減,名稱 */
 const RKITS = {
   '實錄粗獷鼓組': 'rk1,-1 rs3,-5 rs1,-3 fcl,-7 rs2,-4 rt18,-3 rh1,-9,,c ws1,-9 rt15,-3 rn1,-9 rh3,-9,,o rt14,-3 rh2,-9,,o rc1x,-8 rr2,-10 rr1,-10',
   '實錄狂野鼓組': 'uk1,-1 us3,-5 us1,-3 fcl,-7 us2,-3 ut2,-3,-3 uh1,-9,,c wt1,-9 ut2,-3 rn1,-9 uh2,-9,,o ut1,-3 uk2,-2 uc1,-8 rr2,-10 ur1,-10',
   '實錄七零鼓組': 'gk1,-1 gs3,-5 gs1,-3 yb4,-7 gs2,-4 gt3,-3 gh1,-9,,c wt1,-10 gt2,-3 gh4,-10,,c gh3,-9,,o gt1,-3 gh2,-9,,o uc1,-10 wb1x,-7 ur1,-10',
+  '湖光鼓組': 'uk2,-2,-4,,,大鼓 rs3,-7,1,,,小鼓輕擊 us2,2,0,,.7,小鼓 fcl,-8,0,,.6,拍手 rm5,0,0,,.8,小鼓重擊 ut2,-1,-6,,,落地鼓 gh1,-8,2,c,.8,閉鈸 tb1,-5,3,,,鈴鼓 ut2,-1,0,,,中筒鼓 cw1,1,-5,,.3,牛鈴 gh2,-9,2,o,,開鈸 ut2,-1,3,,,高筒鼓 vc1,-7,4,,.8,大聲碎音鈸 rc1x,-4,1,,.9,碎音鈸 rr2,-8,2,,.9,鈸心 ur1,-5,2,,,疊音鈸',
+  '實錄復古鼓組': 'ok1,0,0,,,大鼓 rs2,-2,3,,.9,小鼓邊緣 us1,0,4,,,小鼓 cl1,-8,-2,,.8,拍手 rm4,0,1,,.7,小鼓重擊 vt2,-1,0,,.9,落地鼓 rh1,-5,0,c,.8,閉鈸 tb1,-5,3,,,鈴鼓 vt1,0,-1,,.9,中筒鼓 vc2,-5,0,,,厚碎音鈸 gh3,-9,2,o,,開鈸 vt1,0,3,,,高筒鼓 vc1,-7,4,,,大聲碎音鈸 rc1x,-4,3,,.9,碎音鈸 vr2,-8,2,,,鈸心 rr1,-5,0,,,疊音鈸',
+  '跳躍放克': 'rk1,0,2,,,大鼓 gs2,-3,2,,.9,小鼓邊緣 gs1,3,4,,,小鼓 cl2,-4,0,,,拍手 vs5,-10,2,,.6,小鼓鬼音 rt15,3,4,,,落地鼓 uh1r,-11,0,c,,閉鈸 tb1,-5,3,,,鈴鼓 gt2,2,3,,,中筒鼓 cw1,0,3,,.8,牛鈴 uh2,-11,0,o,.7,開鈸 gt1,2,1,,,高筒鼓 uc1,-7,2,,.8,大聲碎音鈸 vc1,-7,6,,.7,碎音鈸 rr2,-3,3,,,鈸心 vr1,2,2,,,疊音鈸',
+  '雷霆鼓組': 'tk1,1,0,,,大鼓 us2,-1,-1,,,小鼓邊擊 ts1,2,0,,,小鼓 fcl,-7,-1,,,拍手 vs2,-5,0,,,小鼓輕擊 rt18,1,0,,,落地鼓 vh1,-6,0,c,,閉鈸 vh5,-10,0,c,,踩鈸踏板 rt15,4,1,,,中筒鼓 rn1,-6,0,,,中國鈸 rh3,-5,0,o,,開鈸 rt14,3,4,,,高筒鼓 uc1,-4,0,,,大聲碎音鈸 rc1x,-2,-1,,,厚碎音鈸 vr2,-5,0,,,鈸心 rr1,-3,-1,,,疊音鈸',
   '實錄怪奇小鼓組': 'uk2,-1 us3,-5 fs2,-3 fcl,-7 fs1,-4 fs9,-3 uh1,-9,,c fs3,-5 fs7,-4 fs8,-5 uh2,-9,,o fs5,-4 fs6,-5 rn1,-9 fs4,-4 rr2,-10',
   '實錄 808 鼓機': 'm8k1,-1 m8r1,-7 m8s1,-4 m8c1,-6 m8s2,-4 m8t1,-4 m8h1,-9,,c m8m1,-9 m8t2,-4 m8b1,-10 m8h2,-10,,o m8t3,-4 m8k3,-2 m8y1,-10 m8g2,-6 m8v1,-9',
   '實錄 909 鼓機': 'm9k1,-1 m9r1,-7 m9s1,-4 m9c1,-6 m9s2,-4 m9t1,-4 m9h1,-9,,c m8m1,-10 m9t2,-4 m9k2,-2 m9h2,-10,,o m9t3,-4 m9k3,-2 m9y1,-10 m8f1,-7 m9y2,-11',
@@ -119,7 +123,7 @@ const PARTS = (() => {
   const G = [['大鼓', 'kick kicka sub dist chip'], ['小鼓與拍手', 'snare snarea gated brush clap snap rim'], ['鈸', 'hat hatr open ride crash china'], ['筒鼓與手鼓', 'tom taiko conga slap'], ['打擊與特效', '']], sub = s => (G.find(g => g[1].split(' ').includes(s)) || G[4])[0];
   const out = DNAME.map(([s, n]) => ({ kind: 'pad', cat: '鼓件', sub: sub(s), n, pad: { s, tu: 0, de: 1 } })), seen = new Set(out.map(x => [x.pad.s, 0, 1].join())), names = new Set();
   for (const k in KITS) for (const p of KITS[k]()) { const de = +p.de.toFixed(3), id = [p.s, p.tu, de].join(); if (seen.has(id)) continue; seen.add(id); let n = `${k} ${p.n}`, i = 2; while (names.has(n)) n = `${k} ${p.n} ${i++}`; names.add(n); EN.set(n, `${en(k)} ${en(p.n)}${i > 2 ? ' ' + (i - 1) : ''}`); out.push({ kind: 'pad', cat: '鼓件', sub: sub(p.s), n, pad: { s: p.s, tu: p.tu, de } }); }
-  const real = ['kick', 'snare', 'cym', 'tom', 'perc'].flatMap((f, i) => [...(HITS[f + 3] || []), ...HITS[f], ...HITS[f + 2]].map(([id, n]) => ({ kind: 'pad', cat: '鼓件', sub: G[i][0], n, pad: { s: 'smp', smp: 'cc0:' + id, tu: 0, de: 1, ...(/^(vh[125]|[rug]h1|gh4|m[689]h1)$/.test(id) ? { ch: 'c' } : /^(vh[34]|rh[23]|uh2|gh[23]|m[689]h2)$/.test(id) ? { ch: 'o' } : {}) } })));
+  const real = ['kick', 'snare', 'cym', 'tom', 'perc'].flatMap((f, i) => [...(HITS[f + 3] || []), ...HITS[f], ...HITS[f + 2], ...(HITS[f + 4] || []), ...HITS.kit5.filter(h => h[0] === ['tk1', 'ts1', 'uh1r'][i])].map(([id, n]) => ({ kind: 'pad', cat: '鼓件', sub: G[i][0], n, pad: { s: 'smp', smp: 'cc0:' + id, tu: 0, de: 1, ...(/^(vh[125]|[rug]h1|uh1r|gh4|m[689]h1)$/.test(id) ? { ch: 'c' } : /^(vh[34]|rh[23]|uh2|gh[23]|m[689]h2)$/.test(id) ? { ch: 'o' } : {}) } })));
   return G.flatMap(g => [...real, ...out].filter(x => x.sub === g[0]));
 })();
 

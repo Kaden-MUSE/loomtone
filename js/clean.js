@@ -215,9 +215,9 @@ function lkSync(eng) {
   for (const t of eng.all()) { const s = eng.strips.get(t.id); for (const f of s?.fx || []) {
     if (!f.link) continue; const x = t.fx.find(x => x.id === f.id), L = x && lkOf(P, t, x), S = L && eng.strips.get(L.id); let cyc = false;
     if (L && L.pad == null) { cyc = reach(t.id, L.id); if (!cyc) E.set(L.id, [...(E.get(L.id) || []), t.id]); }
-    f.src = L; const k = L ? L.id + '/' + L.pad + '/' + cyc : ''; if (k !== (f.lkk || '') || L && f.lkS !== S) {
+    const fz = L && P.tracks.find(x => x.id === L.id)?.fz; f.src = L; const k = L ? L.id + '/' + L.pad + '/' + cyc + (fz ? '/z' : '') : ''; if (k !== (f.lkk || '') || L && f.lkS !== S) {
       f.lkx?.(); f.lkx = null; f.lkk = k; f.lkS = S; f.link(!!L);
-      if (L && f.sc) { const c = eng.ctx, n = L.pad == null ? S.tap : S.padTap(L.pad), g = G(c), d = cyc ? c.createDelay(.05) : null; if (d) { d.delayTime.value = .003; chainN(n, d, g, f.sc); } else chainN(n, g, f.sc); f.lkx = () => { try { n.disconnect(d || g); } catch { } d?.disconnect(); g.disconnect(); }; }
+      if (L && f.sc) { const c = eng.ctx, n = L.pad == null || fz ? S.tap : S.padTap(L.pad), g = G(c), d = cyc ? c.createDelay(.05) : null; if (d) { d.delayTime.value = .003; chainN(n, d, g, f.sc); } else chainN(n, g, f.sc); f.lkx = () => { try { n.disconnect(d || g); } catch { } d?.disconnect(); g.disconnect(); }; }
     }
     if (L && f.note) M.set(L.id, [...(M.get(L.id) || []), f]);
   } }

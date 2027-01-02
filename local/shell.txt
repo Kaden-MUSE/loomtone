@@ -78,6 +78,7 @@ if (location.protocol === 'file:' || navigator.standalone || /LoomtoneApp/.test(
 <script src="js/library.js"></script>
 <script src="js/presets.js"></script>
 <script src="js/loops.js"></script>
+<script src="js/kitx.js"></script>
 <script src="js/score.js"></script>
 <script src="js/midifx.js"></script>
 <script src="js/fx3.js"></script>
@@ -88,6 +89,7 @@ if (location.protocol === 'file:' || navigator.standalone || /LoomtoneApp/.test(
 <script src="js/bake.js"></script>
 <script src="js/fxview.js"></script>
 <script src="js/auto.js"></script>
+<script src="js/adv.js"></script>
 <script src="js/rackui.js"></script>
 <script src="js/keep.js"></script>
 <script src="js/mic.js"></script>

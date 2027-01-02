@@ -4,7 +4,7 @@
    這裡不列出任何音色，以後新增的音色會自動支援。每個指令的語言順序和 VOC 相同 */
 const VOX2 = [
   ['音色', [
-    ['seti', '換成{i}|改成{i}|改用{i}|音色換成{i}|{t}換成{i}|{t}改成{i}|{t}改用{i}', '换成{i}|改成{i}|改用{i}|音色换成{i}|{t}换成{i}|{t}改成{i}|{t}改用{i}', 'change to {i}|switch to {i}|use {i}|change {t} to {i}|switch {t} to {i}', '{i}に変更|{i}に変えて|{t}を{i}に変更|{t}を{i}に変えて', '{i}로 바꿔|{i}으로 바꿔|{t}를 {i}로 바꿔|{t}을 {i}로 바꿔|{t} {i}로 바꿔', 'cambiar a {i}|usar {i}|cambiar {t} a {i}'],
+    ['seti', '換成{i}|改成{i}|改用{i}|音色換成{i}|{t}換成{i}|{t}改成{i}|{t}改用{i}', '换成{i}|改成{i}|改用{i}|音色换成{i}|{t}换成{i}|{t}改成{i}|{t}改用{i}', 'change to {i}|switch to {i}|use {i}|change {t} to {i}|switch {t} to {i}', '{i}に変更|{i}に変えて|{t}を{i}に変更|{t}を{i}に変えて', '{i}로 바꿔|{i}으로 바꿔|{t}를 {i}로 바꿔|{t}을 {i}로 바꿔|{t}을 {i}으로 바꿔|{t}를 {i}으로 바꿔|{t} {i}로 바꿔', 'cambiar a {i}|usar {i}|cambiar {t} a {i}'],
     ['addi', '新增{i}音軌|新增{i}軌|新增{i}|加一條{i}音軌|加一條{i}', '新增{i}音轨|新增{i}轨|新增{i}|加一条{i}音轨|加一条{i}', 'add {i} track|add a {i} track|new {i} track', '{i}トラックを追加|{i}のトラックを追加', '{i} 트랙 추가', 'añadir pista de {i}|nueva pista de {i}'],
   ]],
   ['效果', [
@@ -28,7 +28,7 @@ const VOX2 = [
 ];
 /* 效果的其他說法。名稱本身不用寫在這裡；同一個說法有好幾個效果時會問 */
 const VFXAL = {
-  zh: { comp: '壓縮', reverb: '混響|迴響', eq: '等化器|等化|EQ', eq8: '等化器|等化|EQ', deq: '等化器|等化|EQ', dist: '失真|破音', chorus: '合聲|和聲', delay: '延遲', tape: '延遲', filter: '濾波|濾波器', lim: '限制器|限幅', gate: '噪音門|噪訊閘', flanger: '鑲邊', phaser: '相位', sat: '飽和器', vib: '顫音', tune: '修音|自動修音', crush: '位元', pan: '自動左右' },
+  zh: { comp: '壓縮', reverb: '混響|迴響|回響', eq: '等化器|等化|EQ', eq8: '等化器|等化|EQ', deq: '等化器|等化|EQ', dist: '失真|破音', chorus: '合聲|和聲', delay: '延遲', tape: '延遲', filter: '濾波|濾波器', lim: '限制器|限幅', gate: '噪音門|噪訊閘', flanger: '鑲邊', phaser: '相位', sat: '飽和器', vib: '顫音', tune: '修音|自動修音', crush: '位元', pan: '自動左右' },
   hans: { comp: '压缩', reverb: '回响', eq: '均衡器|均衡|等化器|EQ', eq8: '均衡器|均衡|等化器|EQ', deq: '均衡器|均衡|等化器|EQ', dist: '失真|破音', chorus: '合声|和声', delay: '延迟', tape: '延迟', filter: '滤波|滤波器', lim: '限制器|限幅', gate: '噪音门|噪声门', flanger: '镶边', phaser: '相位', sat: '饱和器', vib: '颤音', tune: '修音|自动修音', crush: '位', pan: '自动左右' },
   en: { comp: 'compression', eq: 'EQ|equalizer', eq8: 'EQ|equalizer', deq: 'EQ|equalizer', dist: 'overdrive', delay: 'delay', tape: 'delay', filter: 'filter', gate: 'noise gate', sat: 'saturation', tune: 'auto tune|pitch correction', duck: 'sidechain' },
   ja: { comp: 'コンプ', eq: 'イコライザー|EQ', eq8: 'イコライザー|EQ', deq: 'イコライザー|EQ', dist: '歪み|オーバードライブ', delay: 'ディレイ', tape: 'ディレイ', filter: 'フィルター', gate: 'ゲート', sat: 'サチュレーション', tune: 'オートチューン' },
@@ -118,6 +118,8 @@ function vHear(A, l, X, o = {}) {
   if (o.loose && !vNoTrk(A, l, X)) for (const s of A) { const r = vParse(s, l, true); if (r) return { q: s, ...r }; }
   return null;
 }
+/* 兩句話是不是同一件事：同一個指令，音軌、音色、效果和數字也都一樣。例如「加上混響」和「加上迴響」 */
+function vSame(a, b, l, X) { const k = s => { const r = vParse(s, l, false) || vText(s, l, X); return r && r.id + JSON.stringify([r.n, ...['t', 'i', 'f'].map(k => r[k]?.L.map(x => x.o))]); }, r = k(a); return !!r && r === k(b); }
 /* 句子是對的，只是沒有那個名稱的音軌 */
 const vNoTrk = (A, l, X) => A.some(s => vText(s, l, { ...X, t: { get: () => ({ L: [], r: 0 }) } })?.t);
 /* 給電腦版辨識的名稱與句型；給手機辨識服務的提示詞 */

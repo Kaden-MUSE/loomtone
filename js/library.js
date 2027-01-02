@@ -753,6 +753,14 @@ const HITS = {
     ['wt1', '實錄鈴鼓 搖擊', 'Sampled Tambourine Hit', 6.47921, 0.3037],
     ['we1', '實錄沙蛋', 'Sampled Egg Shaker Slow', 6.8429, 0.12814],
   ],
+  kit5: [
+    ['uh1r', '實錄跳躍閉鈸', 'Sampled Bouncy Closed Hat', 0.25, 0.47667],
+    ['tk1', '實錄雷霆大鼓', 'Sampled Thunder Kick', 0.97667, 0.97451],
+    ['ts1', '實錄雷霆小鼓', 'Sampled Thunder Snare', 2.20118, 0.79454],
+  ],
+  kick4: [
+    ['ok1', '實錄復古大鼓', 'Sampled Vintage Kick', 0.25, 1.59],
+  ],
 };
 
 /* ───── 載入 ───── */

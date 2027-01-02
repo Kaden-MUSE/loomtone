@@ -154,7 +154,7 @@ DRUM.smp = (c, o, t, p, v) => { const b = SAMPLES.get(p.smp)?.buf; if (!b) retur
 /* 只有 hi-hat 會互相干擾：踩閉（c）會收掉還在響的開鈸（o）。其他鼓件各響各的 */
 /* 鼓格設成「跟著音符」時，音符結束後多快收掉 */
 const PADREL = .015;
-const isHat = p => p.s === 'open' ? 'o' : p.s === 'hat' || p.s === 'hatr' ? 'c' : p.s === 'smp' && /^cc0:([vrug]h|m[689]h)\d/.test(p.smp) ? p.ch : null;
+const isHat = p => p.s === 'open' ? 'o' : p.s === 'hat' || p.s === 'hatr' ? 'c' : p.s === 'smp' && /^cc0:(([vrug]h|m[689]h)\d|du(07|11)|hr(07|08|11|13))/.test(p.smp) ? p.ch : null;
 /* ───── 一條混音軌 ───── */
 class Strip {
   constructor(eng, id) {
@@ -166,9 +166,10 @@ class Strip {
     this.segs = []; this.fk = null; this.eff = null; this.ak = ''; this.seq = false; this.sends = []; this.fx = []; this.sig = ''; this.voices = new Set(); this.rt = { cur: null, q: null, over: false, src: null };
   }
   /* 排程中的音符與音檔走所屬片段的匯流排，其餘走一般的 */
-  out(t) { if (this.seq) for (let i = this.segs.length - 1; i >= 0; i--) if (this.segs[i].t <= t) return this.segs[i].bus; return this.vb; }
+  out(t) { return this.seg(t)?.bus || this.vb; }
+  seg(t) { if (this.seq) for (let i = this.segs.length - 1; i >= 0; i--) if (this.segs[i].t <= t) return this.segs[i]; }
   /* 套用裝置參數。e 是自動化算出來的音軌（沒有自動化時為 null，會還原成旋鈕上的數值） */
-  dev(tr, e, t, c = .01) { if (!e && !this.eff) return; const k = e?.sig || ''; this.eff = e?.tr || null; if (k === this.ak) return; this.ak = k; SOFT = { t, c }; try { this.apply(e?.tr || tr); } finally { SOFT = null; } }
+  dev(tr, e, t, c = .01) { if (tr.fz) { this.eff = null; return; } if (!e && !this.eff) return; const k = e?.sig || ''; this.eff = e?.tr || null; if (k === this.ak) return; this.ak = k; SOFT = { t, c }; try { this.apply(e?.tr || tr); } finally { SOFT = null; } }
   apply(tr) {
     const c = this.c; for (const f of this.fx) { const x = tr.fx.find(x => x.id === f.id); if (x) f.set(x.p, this.eng.bpm, this.eng.P); }
     if (tr.inst) this.setAmp(tr.inst); const p = tr.inst?.p; if (p?.cut) {
@@ -186,15 +187,15 @@ class Strip {
       let n = this.in; for (const f of this.fx) { n.connect(f.in); n = f.out; } n.connect(this.tap);
     }
     /* 播放中由自動化控制的參數不要被旋鈕數值蓋掉 */
-    const A = this.eng.playing ? this.eng.autoOf(tr, this, this.eng.sp, this.eng.gb, true) : null, on = !!A, au = k => on && A.auto?.[k]?.length && !aHeld(tr, k), E = on && this.eff && autoEff(A, this.eng.sp); this.eff = E ? E.tr : null; this.ak = E ? E.sig : ''; const rel = !on && this.rel > c.currentTime; if (rel) SOFT = { t: this.rel, c: .1 }; try { this.apply(E ? E.tr : tr);
+    const A = this.eng.playing ? this.eng.autoOf(tr.fz0 || tr, this, this.eng.sp, this.eng.gb, true) : null, on = !!A, au = k => on && A.auto?.[k]?.length && !aHeld(tr, k), E = on && this.eff && !tr.fz && autoEff(A, this.eng.sp); this.eff = E ? E.tr : null; this.ak = E ? E.sig : ''; const rel = !on && this.rel > c.currentTime; if (rel) SOFT = { t: this.rel, c: .1 }; try { this.apply(E ? E.tr : tr);
     if (!au('vol')) soft(this.vol.gain, db2g(tr.vol), c); if (tr.sp?.on) soft(this.pan.pan, 0, c); else if (!au('pan')) soft(this.pan.pan, tr.pan, c); this.space(tr, au);   /* 立體空間開著時，聲像就是空間的左右位置 */
     (tr.sends || []).forEach((v, i) => this.sends[i] && !au(i ? 'sb' : 'sa') && soft(this.sends[i].gain, v * v, c)); } finally { if (rel) SOFT = null; }
-    soft(this.mute.gain, audible ? 1 : 0, c);
+    soft(this.mute.gain, audible ? 1 : 0, c); this.cfSync(tr);
     if (tr.inst) this.warm(tr);
   }
   /* 停止所有發聲，換上新的聲部匯流排 */
-  hush() { this.eng.midi?.hush(this.id); const c = this.c, o = this.vb, t = c.currentTime; o.gain.setValueAtTime(1, t); o.gain.linearRampToValueAtTime(0, t + .03); setTimeout(() => { o.disconnect(); this.spc?.drop?.(o); }, 80); for (const v of this.voices) v.kill(t + .05); this.voices.clear(); this.pm = null; this.vb = G(c); this.vb.connect(this.pre); this.rt.src = null; this.segs = []; this.fk = null; for (const f of this.fx) f.reset?.(); }
-  kill() { this.hush(); this.pre.disconnect(); this.amp?.all.forEach(n => n.disconnect()); this.in.disconnect(); this.pan.disconnect(); this.post.disconnect(); this.spc?.kill(); this.spc = null; this.an.disconnect(); this.sp?.disconnect(); this.cs.on && this.cs.stop(); this.lfo?.stop(); for (const f of this.fx) f.kill?.(); }
+  hush() { this.eng.midi?.hush(this.id); const c = this.c, o = this.vb, t = c.currentTime; o.gain.setValueAtTime(1, t); o.gain.linearRampToValueAtTime(0, t + .03); setTimeout(() => { o.disconnect(); this.spc?.drop?.(o); }, 80); for (const v of this.voices) v.kill(t + .05); this.voices.clear(); this.pm = null; this.vb = G(c); this.vb.connect(this.pre); this.rt.src = null; this.segs = []; this.fk = null; for (const f of this.fx) f.reset?.(); this.cfDrop(10); this.sk = null; }
+  kill() { this.cfDrop(0); this.hush(); this.pre.disconnect(); this.amp?.all.forEach(n => n.disconnect()); this.in.disconnect(); this.pan.disconnect(); this.post.disconnect(); this.spc?.kill(); this.spc = null; this.an.disconnect(); this.sp?.disconnect(); this.cs.on && this.cs.stop(); this.lfo?.stop(); for (const f of this.fx) f.kill?.(); }
   /* 鼓組每一格各有一個量表，第一次敲到才建立；停止時整組換新 */
   padAn(i) { const L = this.pm ||= []; if (!L[i]) { L[i] = this.c.createAnalyser(); L[i].fftSize = 1024; if (this.pt?.[i]) L[i].connect(this.pt[i]); } return L[i]; }
   /* 單一鼓件的聲音，給效果偵測用 */
@@ -211,7 +212,7 @@ class Strip {
   /* 發聲。off 為 null 時持續到呼叫 release。 */
   note(tr, pitch, vel, t, off) {
     const v0 = this.voice(tr, pitch, vel, t, off), mo = this.eng.midi?.note(this.id, pitch, vel, t, off), h = mo ? { ...v0, release(x) { v0?.release(x); mo(x); } } : v0; if (!h) return h; /* 完整播放時，跟著音符開關的效果（包絡）也要等聲音自然結束 */
-    const w = fullLen(this.c, tr.inst, pitch), R = this.fx.map(f => !f.src && f.note?.(t, off == null || !w ? off : Math.max(off, t + w))).filter(Boolean), K = (this.eng.lk?.get(this.id) || []).filter(f => f.src.pad == null || f.src.pad === pitch - 36).map(f => f.note(t, off)).filter(Boolean); if (!R.length && !K.length) return h;
+    const w = fullLen(this.c, tr.inst, pitch), R = [...this.fx, ...(this.seg(t)?.cx?.fx || [])].map(f => !f.src && f.note?.(t, off == null || !w ? off : Math.max(off, t + w))).filter(Boolean), K = (this.eng.lk?.get(this.id) || []).filter(f => f.src.pad == null || f.src.pad === pitch - 36).map(f => f.note(t, off)).filter(Boolean); if (!R.length && !K.length) return h;
     return { ...h, release(x) { h.release(x); for (const r of R) r(w ? Math.max(x, t + w) : x); for (const r of K) r(x); } };
   }
   voice(tr, pitch, vel, t, off) {
@@ -316,12 +317,12 @@ class Engine {
     const P = this.P, list = this.all(), GR = P.groups || [], solo = P.tracks.some(t => t.solo) || GR.some(g => g.solo), S = this.strips, gOf = t => t.grp ? GR.find(g => g.id === t.grp) : null;
     for (const [id, s] of S) if (!list.some(t => t.id === id)) { s.kill(); S.delete(id); }
     list.forEach((t, i) => {
-      t.auto ||= {}; let s = S.get(t.id);
+      t.auto ||= {}; const ft = fzT(t); let s = S.get(t.id);
       if (!s) { s = new Strip(this, t.id); S.set(t.id, s); if (!i) s.an.connect(this.lim); else { if (i > P.returns.length) P.returns.forEach((r, k) => { const g = s.sends[k] = G(this.ctx, 0); s.post.connect(g).connect(S.get(r.id).in); }); } }
       /* 群組裡的音軌先匯到群組，再到主軌 */
       if (i) { const to = S.get(gOf(t)?.id)?.in || S.get(P.master.id).in; if (s.to !== to) { if (s.to) s.an.disconnect(s.to); s.an.connect(s.to = to); } }
       if (s.arps) for (const id of s.arps.keys()) if (!t.mfx?.some(f => f.id === id && f.on)) s.arps.delete(id);
-      const isTr = i > P.returns.length, g = gOf(t), ok = t.isGrp ? t.solo || P.tracks.some(x => x.grp === t.id && x.solo) : t.solo || g?.solo; try { s.sync(t, !t.mute && !g?.mute && (!isTr || !solo || ok)); s.bad = ''; } catch (e) { s.bad = String(e?.message || e); }
+      const isTr = i > P.returns.length, g = gOf(t), ok = t.isGrp ? t.solo || P.tracks.some(x => x.grp === t.id && x.solo) : t.solo || g?.solo; try { s.sync(ft, !t.mute && !g?.mute && (!isTr || !solo || ok)); s.bad = ''; } catch (e) { s.bad = String(e?.message || e); }
     });
     lkSync(this); roomSync(this);
   }
@@ -359,14 +360,14 @@ class Engine {
     const P = this.P, t = this.nt, L = P.loop;
     if (L.on && !this.noLoop && (!this.rec || this.recLoop()) && this.sp >= L.end - EPS && this.sp < L.end + STEP / 2) { if (this.rec) this.nextPass(t); this.sp = L.start; for (const s of this.strips.values()) if (!s.rt.cur || this.listen === 'arr') { this.arpCut(s); this.stopSrc(s, t); } }
     /* 速度改變：延遲等效果跟著換算，正在播的音檔從目前的位置接著用新速度播 */
-    const bpm = this.bpm, spb = 60 / bpm; if (this.cb !== bpm) { const was = this.cb; this.cb = bpm; if (was) { SOFT = { t, c: .01 }; try { for (const tr of this.all()) { const s = this.strips.get(tr.id); if (s) { s.apply(s.eff || tr); if (s.rt.src?.n && s.rt.src.warp !== 'raw') s.rt.src.key = null; } } } finally { SOFT = null; } } }
+    const bpm = this.bpm, spb = 60 / bpm; if (this.cb !== bpm) { const was = this.cb; this.cb = bpm; if (was) { SOFT = { t, c: .01 }; try { for (const tr of this.all()) { const s = this.strips.get(tr.id); if (s) { s.apply(s.eff || fzT(tr)); s.cfSync(fzT(tr)); if (s.rt.src?.n && s.rt.src.warp !== 'raw') s.rt.src.key = null; } } } finally { SOFT = null; } } }
     const gb = this.gb, sp = this.sp; this.hist.push({ t, gb, sp, spb });
     if (this.metro && gb % 1 < EPS) this.tick1(t, (varS(P) && this.listen !== 'ses' ? barAt(P, sp).beat : gb % P.sig) < EPS);
-    for (const s of this.strips.values()) for (const f of s.fx) f.tick?.(t, gb);
+    for (const s of this.strips.values()) { for (const f of s.fx) f.tick?.(t, gb); if (s.cx) for (const x of s.cx.values()) for (const f of x.fx) f.tick?.(t, gb); }
     /* 主軌與傳送軌只有自動化，沒有片段 */
     for (const tr of [...P.returns, ...(P.groups || []), P.master]) { const s = this.strips.get(tr.id); if (!s) continue; if (this.src(s.rt) === 'a') this.automate(tr, s, sp, t, spb); else this.autoEnd(tr, s, t); }
-    for (const tr of P.tracks) try {   /* 一軌出錯時只有那一軌受影響，其他音軌照常播放 */
-      const s = this.strips.get(tr.id), r = s.rt; if (!s) continue;
+    for (const tr0 of P.tracks) try {   /* 一軌出錯時只有那一軌受影響，其他音軌照常播放 */
+      const tr = fzT(tr0), ta = tr.fz0 || tr, s = this.strips.get(tr.id), r = s.rt; if (!s) continue;
       if (r.cur && !r.q && !r.rec && this.listen !== 'arr' && flDue(tr.clips[r.cur.slot], r.cur.start, gb)) { const z = flNext(tr.clips, r.cur.slot, tr.clips[r.cur.slot].fl.a); if (z !== r.cur.slot) r.q = { slot: z, at: gb }; }
       if (r.q && gb >= r.q.at - EPS) {
         const q = r.q; r.q = null;
@@ -388,9 +389,10 @@ class Engine {
       if (r.cur && this.listen !== 'arr') { const clip = tr.clips[r.cur.slot]; if (!clip) { r.cur = null; this.arpCut(s); this.stopSrc(s, t); } else segs = [{ clip, pos: (gb - r.cur.start) % clip.len, at: 0, n: STEP, left: Infinity, key: 's' + r.cur.start + '/' + r.cur.slot }]; }
       else if (arr) {
         for (const a of tr.arr) { const end = a.start + a.len; if (a.mu || a.start >= sp + STEP - EPS || end <= sp + EPS) continue; const at = Math.max(0, a.start - sp), x = sp + at - a.start; segs.push({ a, x, clip: a.clip, pos: (a.off + x) % a.clip.len, at, n: Math.min(STEP, end - sp) - at, left: a.len - x, key: 'a' + a.id }); }
-        this.automate(tr, s, sp, t, spb);
+        this.automate(ta, s, sp, t, spb);
       }
-      if (!arr) { if (this.autoOf(tr, s, sp, gb)) this.automate(tr, s, sp, t, spb); else this.autoEnd(tr, s, t); s.segs = []; s.fk = null; s.ch = null; }
+      if (!arr) { if (this.autoOf(ta, s, sp, gb)) this.automate(ta, s, sp, t, spb); else this.autoEnd(ta, s, t); s.fk = null; s.ch = null; this.sbus(s, segs[0], t); } else s.sk = null;
+      if (gb % 1 < EPS) s.cfTidy(tr, sp, t, arr); if (tr.fz0) this.fzTrig(tr0, s, gb, sp, t, spb, arr);
       if (r.aa) segs = [];
       if (!segs.length) { if (r.src) this.stopSrc(s, t); if (tr.mfx?.length) { s.seq = true; this.emit(s.eff || tr, s, [], gb, t, spb); s.seq = false; } continue; }
       const evs = []; let midi = false; s.seq = true;
@@ -400,13 +402,13 @@ class Engine {
         while (rem > EPS) {
           const m = Math.min(rem, clip.len - p);
           if (clip.notes) { for (const n of clip.notes) if (n.s >= p - EPS && n.s < p + m - EPS && n.s < clip.len && !n.m && !(this.skip.get(n) > gb)) { const d = o + n.s - p; evs.push({ p: n.p, v: n.v, s: gb + d, d: g.a ? arrDur(tr, g.a, g.x + d - g.at, n.p, n.d, y => (s.tied ||= new Set()).add(n.p + '@' + Math.round((gb + d + y) * 1e3))) : n.d, sw: swung(n) }); } }
-          else if (clip.sample && (p < EPS || !r.src || r.src.key !== g.key)) this.startSrc(s, clip, p, t + o * spb, g.key, spb, g.left, clip.warp === 'raw' && varT(P) && arr ? secAt(P, sp + o) - secAt(P, Math.max(0, sp + o - p)) : null, y => secAt(P, sp + o + y) - secAt(P, sp + o));
+          else if (clip.sample && (p < EPS || !r.src || r.src.key !== g.key)) this.startSrc(s, clip.s2 && r.cur && gb + o - r.cur.start >= clip.len - EPS ? { ...clip, sample: clip.s2 } : clip, p, t + o * spb, g.key, spb, g.left, clip.warp === 'raw' && varT(P) && arr ? secAt(P, sp + o) - secAt(P, Math.max(0, sp + o - p)) : null, y => secAt(P, sp + o + y) - secAt(P, sp + o));
           o += m; rem -= m; p = 0;
         }
         if (r.src && g.at + g.n < STEP - EPS) this.stopSrc(s, t + (g.at + g.n) * spb);
       }
       if (midi || tr.mfx?.length) this.emit(s.eff || tr, s, evs, gb, t, spb); s.seq = false;
-    } catch (e) { const s = this.strips.get(tr.id); if (s) { s.seq = false; s.bad = String(e?.message || e); } }
+    } catch (e) { const s = this.strips.get(tr0.id); if (s) { s.seq = false; s.bad = String(e?.message || e); } }
     this.gb += STEP; this.sp += STEP; this.nt += STEP * spb;
   }
   /* 播放位置剛進到片段（按下播放、循環跳回、換到下一個片段）時，補上正在延續中的音；前一個片段已經連過來的就不重彈 */
@@ -454,16 +456,27 @@ class Engine {
   autoHold(s, now) { if (s.asp == null) return; s.asp = null; s.rel = Math.max(now + .3, this.nt + .02); for (const q of this.mixQ(s)) { if (q.cancelAndHoldAtTime) q.cancelAndHoldAtTime(now); else { const v = q.value; q.cancelScheduledValues(now); q.setValueAtTime(v, now); } } }
   /* 編曲片段各有一條自己的匯流排，淡入淡出就做在上面，尾音也跟著淡出，現場彈奏不受影響 */
   fade(s, g, t, spb) {
-    const { a, x } = g, t0 = t + g.at * spb, has = a.fi > 0 || a.fo > 0; let f = s.fk;
-    if (!f || f.id !== a.id || f.vb !== s.vb || Math.abs(f.x - x) > 1e-3) { f = s.fk = { id: a.id, vb: s.vb, bus: G(this.ctx, fadeAt(a, x)), t: t0 - 1e-4 }; f.bus.connect(s.vb); s.segs = s.segs.slice(-3).concat(f); }
+    const { a, x } = g, t0 = t + g.at * spb, has = a.fi > 0 || a.fo > 0, cx = s.chain('a' + a.id, a.clip, t); let f = s.fk;
+    if (!f || f.id !== a.id || f.vb !== s.vb || Math.abs(f.x - x) > 1e-3) { f = s.fk = { id: a.id, vb: s.vb, bus: G(this.ctx, fadeAt(a, x)), t: t0 - 1e-4, cx }; f.bus.connect(cx ? cx.in : s.vb); s.segs = s.segs.slice(-3).concat(f); } else if (f.cx !== cx) { f.bus.disconnect(); f.bus.connect((f.cx = cx) ? cx.in : s.vb); }
     if (has || f.on) { const p = f.bus.gain; if (!f.on) p.setValueAtTime(fadeAt(a, x), t0); for (let i = 1; i <= 4; i++) p.linearRampToValueAtTime(fadeAt(a, x + g.n * i / 4), t0 + g.n * i / 4 * spb); f.on = true; }
     f.x = x + g.n;
+  }
+  /* Session 片段有自己的效果時，也走一條專屬的匯流排 */
+  sbus(s, g, t) {
+    const cx = g && s.chain('s' + g.clip.id, g.clip, t); if (!cx) { s.segs = []; s.sk = null; return; } const k = s.sk; if (k && k.key === g.key && k.vb === s.vb && k.cx === cx) return;
+    const f = s.sk = { key: g.key, vb: s.vb, cx, bus: G(this.ctx), t: t - 1e-4 }; f.bus.connect(cx.in); s.segs = s.segs.filter(x => x.cx).slice(-3).concat(f);
+  }
+  /* 凍結的 MIDI 軌不再彈奏音符，但別的音軌可能靠它觸發閃避或包絡，所以照樣通知 */
+  fzTrig(tr, s, gb, sp, t, spb, arr) {
+    const K = (this.lk?.get(tr.id) || []).filter(f => f.note); if (!K.length || !tr.inst) return; const hit = (c, p, at, n) => { for (let o = at, rem = n; rem > EPS; p = 0) { const m = Math.min(rem, c.len - p); for (const x of c.notes || []) if (!x.m && x.s < c.len && x.s >= p - EPS && x.s < p + m - EPS) for (const f of K) if (f.src.pad == null || f.src.pad === x.p - 36) { const w = t + (o + x.s - p) * spb; f.note(w, w + x.d * spb); } o += m; rem -= m; } };
+    if (arr) { for (const a of tr.arr) { const e = a.start + a.len; if (a.mu || a.start >= sp + STEP - EPS || e <= sp + EPS) continue; const at = Math.max(0, a.start - sp); hit(a.clip, (a.off + sp + at - a.start) % a.clip.len, at, Math.min(STEP, e - sp) - at); } }
+    else { const r = s.rt, c = r.cur && tr.clips[r.cur.slot]; if (c) hit(c, (gb - r.cur.start) % c.len, 0, STEP); }
   }
   startSrc(s, clip, pos, t, key, spb, left, el, sec) {
     this.stopSrc(s, t); const smp = SAMPLES.get(clip.sample); if (!smp?.buf) { s.rt.src = { key }; return; }
     const c = this.ctx, q = srcOf(this.P.tracks.find(t => this.strips.get(t.id) === s), clip), n = c.createBufferSource(), g = G(c, 0), k = Math.pow(2, ((clip.tr || 0) + (q.tune || 0)) / 12); let b = smp.buf, rate = k, want = clip.sb * spb;
     if (clip.warp === 'beats') { b = stretched(c, b, want * k / b.duration); } else if (clip.warp === 'pitch') rate = b.duration / want * k;
-    const R = region(c, b, { ...q, loop: 'off' }), lv = db2g(clip.gain || 0), off = (el ?? pos * spb) * rate, end = t + Math.min((R.len - off) / rate, el != null ? sec(Math.min(clip.len - pos, left ?? Infinity)) : Math.min(clip.len - pos, left ?? Infinity) * spb), A = Math.max(.004, q.a || 0);
+    const R = region(c, b, { ...q, loop: 'off' }), lv = db2g(clip.gain || 0), off = (el ?? pos * spb) * rate, end = t + Math.min((R.len - off) / rate, el != null ? sec(Math.min(clip.len - pos, left ?? Infinity)) : Math.min(clip.len - pos, left ?? Infinity) * spb), A = clip.hd && pos < EPS ? 2e-4 : Math.max(.004, q.a || 0);   /* hd：凍結的成品，開頭的音頭要完整保留 */
     n.buffer = R.b; n.playbackRate.value = rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + A); if (q.r > .0031 || R.cut) { const x = Math.max(t + A, end - (q.r || .003)); if (end > x) { g.gain.setValueAtTime(lv, x); g.gain.linearRampToValueAtTime(0, end); } } n.connect(g).connect(s.out(t));
     if (off < R.len - .001) n.start(t, R.off + off, R.len - off); else { s.rt.src = { key }; return; }
     s.rt.src = { key, n, g, id: clip.sample, warp: clip.warp }; const v = { kill(x) { try { n.stop(x); } catch { } } }; s.voices.add(v); n.onended = () => { s.voices.delete(v); g.disconnect(); };
@@ -493,7 +506,7 @@ class Engine {
     const add = a => { const k = { id: uid(), start: a.start, len: a.len, off: a.off || 0, name: `版本 ${tr.takeN = (tr.takeN || 0) + 1}`, clip: structuredClone(a.clip) }; T.push(k); return k; }; for (const a of old) a.tk = add(a).id; const N = L.map(a => [a, add(a)]); tr.tv = true; use.tk = N.find(x => x[0] === use)[1].id; use.clip = structuredClone(use.clip); placeClip(tr, use); return use.id;
   }
   beginRec() { this.recSp = this.recAt = this.sp; this.pass = []; for (const t of this.P.tracks) { const s = this.strips.get(t.id), r = s.rt; if (t.type === 'audio' && t.arm && this.mic?.on && !r.cur && !(r.q?.slot >= 0)) r.aa = this.aaNew(t, this.sp, this.nt); r.ar = r.cur && t.clips[r.cur.slot] ? { start: this.sp, clip: t.clips[r.cur.slot], off: (this.gb - r.cur.start) % t.clips[r.cur.slot].len } : null; r.an = []; r.ai = []; r.ps = null; } }
-  arEnd(tr, s) { const r = s.rt, a = r.ar; r.ar = null; if (a && this.sp - a.start > EPS) { const id = uid(); (r.ai ||= []).push(id); placeClip(tr, { id, start: a.start, len: this.sp - a.start, off: a.off || 0, clip: structuredClone(a.clip) }); } }
+  arEnd(tr, s) { const r = s.rt, a = r.ar; r.ar = null; if (a && !tr.fz && this.sp - a.start > EPS) { const id = uid(); (r.ai ||= []).push(id); placeClip(tr, { id, start: a.start, len: this.sp - a.start, off: a.off || 0, clip: structuredClone(a.clip) }); } }
   endRec() {
     if (!this.rec) return; if (this.playing) this.commit(null, this.pos()); this.rec = false; const S = this.P.sig, sum = { k: 'a', n: 0, names: [], clips: 0, audio: 0, at: Infinity, sel: [] };
     for (const t of this.P.tracks) { const s = this.strips.get(t.id); this.arEnd(t, s); if (s.rt.aa) sum.audio++; const au = this.aaEnd(t, s); if (au) sum.sel.push({ t, id: au }); const n = s.rt.an || [], it = (s.rt.ai || []).map(id => t.arr.find(a => a.id === id)).filter(Boolean); s.rt.an = s.rt.ai = null; sum.clips += it.length; if (n.length) { if (!s.rt.cur) s.rt.over = false; sum.n += n.length; sum.names.push(t.name); sum.at = Math.min(sum.at, ...n.map(x => x.s)); const pid = it.length ? null : this.midiPass(t, s, n); if (it.length) this.putNotes(t, n, it.filter(a => a.clip.notes)); const x = Math.min(...n.map(x => x.s)), a = t.arr.find(a => pid ? a.id === pid : a.start <= x + EPS && x < a.start + a.len - EPS); if (a) sum.sel.push({ t, id: a.id }); } }
@@ -515,7 +528,7 @@ class Engine {
     }
   }
   noteOn(tr, p, v) {
-    const s = this.strips.get(tr.id); if (!s) return null; const born = this.ctx.currentTime, at = { ...this.pos(), early: this.playing && born < this.t0 - .15 }, h = this.liveNote(s.eff || tr, s, p, v), k = { tr, s, p, v, at }; if (this.playing) this.hot.add(k);
+    const s = this.strips.get(tr.id); if (!s || tr.fz) return null; const born = this.ctx.currentTime, at = { ...this.pos(), early: this.playing && born < this.t0 - .15 }, h = this.liveNote(s.eff || tr, s, p, v), k = { tr, s, p, v, at }; if (this.playing) this.hot.add(k);
     return { tr, p, v, h, at, off: () => { h?.release(Math.max(this.ctx.currentTime, born + .12)); if (this.hot.delete(k)) this.capture(tr, s, p, v, at, this.pos()); } };
   }
   /* 錄音結束時手還按著的音，先寫進去，不等放開 */
@@ -555,13 +568,14 @@ function placeClip(tr, a) { clearRange(tr, a.start, a.start + a.len, new Set([a.
 async function renderBuf(P, from, to, { scene, prog, dry, tail = 2.5, sr = 44100, ab } = {}) {
   const base = tail; tail = Math.max(tail, fullTail(new OfflineAudioContext(1, 1, sr), P.tracks));
   if (scene != null && varT(P)) P = { ...P, marks: [] }; const dur = secAt(P, to) - secAt(P, from) + tail, Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new Off(2, Math.ceil((dur + .06) * sr), sr);
-  if ([...P.tracks, ...(P.groups || []), ...P.returns, P.master].some(t => t.fx.some(f => f.on && FX[f.type].wk))) await fxMod(ctx).job;
+  if ([...P.tracks, ...(P.groups || []), ...P.returns, P.master].some(t => [...t.fx, ...(t.fz ? [] : [...(t.arr || []).map(a => a.clip), ...(t.clips || [])].flatMap(c => c?.fx || []))].some(f => f.on && FX[f.type].wk))) await fxMod(ctx).job;
   const e = new Engine(ctx, structuredClone(P), true); e.noLoop = true; e.playing = true; if (dry) { const m = e.strips.get(P.master.id).an; m.disconnect(); m.connect(ctx.destination); } e.gb = e.sp = from; e.nt = .05;
   if (scene != null) for (const t of e.all()) { const r = e.strips.get(t.id).rt; r.over = true; r.cur = t.clips?.[scene] ? { slot: scene, start: from } : null; }
+  for (const t0 of e.P.tracks) { const t = fzT(t0), s = e.strips.get(t.id); if (scene != null) { const c = t.clips[scene]; if (c) s.chain('s' + c.id, c); } else for (const a of t.arr) if (!a.mu && a.start < to && a.start + a.len > from) s.chain('a' + a.id, a.clip); }
   /* 分段排程：每秒暫停一次，只建立接下來要用的節點，長曲才算得快；不支援 suspend 的瀏覽器一次排完 */
   /* 有裝置自動化時每 0.1 秒停一次，讓不能預排的參數也對準時間 */
   const fine = [...P.tracks, ...(P.groups || []), ...P.returns, P.master].some(t => [t.auto, ...(t.arr || []).map(a => a.clip.auto), ...(t.clips || []).map(c => c?.auto)].some(A => A && Object.keys(A).some(k => k.includes(':') && A[k].length))), H = fine ? .1 : 1, LA = fine ? .15 : .3;
-  let fin = false; const fill = t => { while (e.sp < to - EPS && e.nt < t) e.chunk(); if (!fin && e.sp >= to - EPS) { fin = true; for (const s of e.strips.values()) e.stopSrc(s, e.nt); } };
+  let fin = false; const fill = t => { while (e.sp < to - EPS && e.nt < t) e.chunk(); if (!fin && e.sp >= to - EPS) { fin = true; for (const s of e.strips.values()) { const t = e.P.tracks.find(t => t.id === s.id); if (scene == null && t?.fz && !t.arr.some(a => !a.mu && a.start + a.len > to + EPS)) continue; e.stopSrc(s, e.nt); } } };   /* 凍結的音軌：歌曲結束後的餘音在同一段音檔裡，要讓它響完 */
   let lazy = !!ctx.suspend; if (lazy) try { for (let k = 1; k * H < Math.min(dur, dur - tail + .5); k++) { const t = k * H; ctx.suspend(t).then(async () => { if (ab?.on) return; try { fill(t + H + LA); if (fine) await fxAck(e); prog?.(t / dur); } finally { ctx.resume(); } }); } } catch { lazy = false; }
   fill(lazy ? H + LA : Infinity);
   /* 取消時停在暫停點，不再往下算 */

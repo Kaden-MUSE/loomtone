@@ -32,7 +32,7 @@ function rcSlot(arr, at, len, next) { for (let i = 0; i < 999; i++) { const h = 
 const VOC = [
   ['播放與錄音', [
     ['play', '播放|開始播放|播放音樂', '播放|开始播放|播放音乐', 'play|start playing|playback', '再生|再生して|プレイ', '재생|재생해|플레이', 'reproducir|reproduce|dale play'],
-    ['stop', '停止|停止播放|停下來|暫停', '停止|停止播放|停下来|暂停', 'stop|stop playing|pause', '停止|止めて|ストップ', '정지|멈춰|스톱', 'detener|para|alto|pausa'],
+    ['stop', '停止|停止播放|停下來|先停下來|停止播放音樂|不要播了|暫停', '停止|停止播放|停下来|先停下来|停止播放音乐|不要播了|暂停', 'stop|stop playing|stop playback|stop the music|pause', '停止|止めて|ストップ|再生を止めて', '정지|멈춰|스톱|재생 멈춰|재생 정지', 'detener|para|alto|pausa|detener reproducción|para la música'],
     ['rec', '開始錄音|錄音|開始錄製', '开始录音|录音|开始录制', 'record|start recording', '録音|録音開始|録音して', '녹음|녹음 시작', 'grabar|empezar a grabar'],
     ['recoff', '停止錄音|結束錄音|停止錄製', '停止录音|结束录音|停止录制', 'stop recording|end recording', '録音停止|録音を止めて|録音終了', '녹음 중지|녹음 끝|녹음 멈춰', 'detener grabación|parar grabación|dejar de grabar'],
     ['cap', '找回剛才的彈奏|找回彈奏|找回剛才的|留下剛才的', '找回刚才的弹奏|找回弹奏|找回刚才的|留下刚才的', 'capture|capture that|keep that', 'さっきの演奏を残す|さっきの演奏|今のを残して', '방금 연주 가져오기|방금 연주|방금 친 거', 'recuperar lo que toqué|recuperar|guarda lo que toqué'],
@@ -65,7 +65,7 @@ const VOC = [
     ['adda', '新增音訊音軌|新增錄音音軌|加一條音訊軌', '新增音频音轨|新增录音音轨|加一条音频轨', 'add audio track|new audio track', 'オーディオトラックを追加|音声トラックを追加', '오디오 트랙 추가', 'añadir pista de audio'],
   ]],
   ['編輯與畫面', [
-    ['undo', '復原|上一步|取消剛才的動作', '撤销|复原|上一步', 'undo|undo that', '元に戻す|元に戻して|取り消し', '실행 취소|되돌리기|되돌려', 'deshacer'],
+    ['undo', '復原|上一步|回到上一步|還原上一步|復原上一步|取消上一步|取消剛才的動作|撤銷剛才的動作|撤銷', '撤销|复原|上一步|回到上一步|还原上一步|撤销上一步|取消上一步|取消刚才的动作|撤销刚才的动作', 'undo|undo that|undo last step|undo the last change|go back one step', '元に戻す|元に戻して|取り消し|一つ前に戻して', '실행 취소|되돌리기|되돌려|방금 한 것 취소|한 단계 되돌리기', 'deshacer|deshacer lo último|volver un paso atrás'],
     ['redo', '重做|取消復原', '重做|取消撤销', 'redo', 'やり直す|やり直して', '다시 실행', 'rehacer'],
     ['mark', '加上標記|加標記|做標記', '加上标记|加标记|做标记', 'add marker|add a marker|marker', 'マーカーを追加|マーカー', '마커 추가|마커', 'añadir marcador|marcador'],
     ['arr', '打開編曲|切到編曲|編曲畫面|編曲', '打开编曲|切到编曲|编曲画面|编曲', 'arrangement|show arrangement|arrangement view', 'アレンジ|アレンジ画面', '편곡|편곡 화면', 'arreglo|ver arreglo'],
